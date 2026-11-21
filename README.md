@@ -12,9 +12,11 @@ A simple, modern, open-source helpdesk system. Receive support emails, manage ti
 git clone https://github.com/zip-station/zip-station.git
 cd zip-station
 cp .env.example .env
-# Edit .env with your values
+# Edit .env: Firebase values, plus MONGO_PASSWORD and ENCRYPTION_KEY (generate with: openssl rand -hex 32)
 docker compose up -d
 ```
+
+> **Upgrading an install from before MongoDB authentication?** Set `MONGO_PASSWORD` in `.env`, then run `./scripts/enable-mongo-auth.sh` once. See [Upgrading](https://zipstation.dev/docs/setup-guide/upgrading).
 
 Open `http://localhost:3000` and create your account. Full setup guide at [zipstation.dev/docs/setup-guide/quick-start](https://zipstation.dev/docs/setup-guide/quick-start).
 

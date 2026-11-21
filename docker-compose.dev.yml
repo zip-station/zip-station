@@ -16,8 +16,9 @@ services:
     image: mongo:7
     container_name: zipstation-mongo-dev
     restart: unless-stopped
+    # Dev only: no auth so services run from your IDE can use mongodb://localhost:27017. Localhost-bound.
     ports:
-      - "${MONGO_PORT:-27017}:27017"
+      - "127.0.0.1:${MONGO_PORT:-27017}:27017"
     volumes:
       - mongo_dev_data:/data/db
     environment:

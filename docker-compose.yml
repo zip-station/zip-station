@@ -11,24 +11,28 @@ services:
     image: mongo:7
     container_name: zipstation-mongo
     restart: unless-stopped
+    # Localhost only: MongoDB must never be reachable from the internet (Docker publishes ports past host firewalls)
     ports:
-      - "${MONGO_PORT:-27017}:27017"
+      - "127.0.0.1:${MONGO_PORT:-27017}:27017"
     volumes:
       - mongo_data:/data/db
     environment:
       MONGO_INITDB_DATABASE: zipstation
+      # Setting a root user turns on MongoDB authentication. Existing installs: see scripts/enable-mongo-auth.sh
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USERNAME:-zipstation}
+      MONGO_INITDB_ROOT_PASSWORD: "${MONGO_PASSWORD:?Set MONGO_PASSWORD in .env - generate one with openssl rand -hex 32}"
 
   api:
     image: ghcr.io/zip-station/zip-station-service:${ZIPSTATION_VERSION:-latest}
     container_name: zipstation-api
     restart: unless-stopped
     ports:
-      - "${API_PORT:-5100}:80"
+      - "${BIND_ADDRESS:-0.0.0.0}:${API_PORT:-5100}:80"
     depends_on:
       - mongo
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
-      - ZipStationMongoDb__ConnectionString=mongodb://mongo:27017
+      - ZipStationMongoDb__ConnectionString=mongodb://${MONGO_USERNAME:-zipstation}:${MONGO_PASSWORD}@mongo:27017/?authSource=admin
       - ZipStationMongoDb__DatabaseName=zipstation
       - Firebase__BearerTokenAudience=${FIREBASE_PROJECT_ID}
       - Firebase__BearerTokenIssuer=https://securetoken.google.com/${FIREBASE_PROJECT_ID}
@@ -46,7 +50,7 @@ services:
     depends_on:
       - mongo
     environment:
-      - ZipStationMongoDb__ConnectionString=mongodb://mongo:27017
+      - ZipStationMongoDb__ConnectionString=mongodb://${MONGO_USERNAME:-zipstation}:${MONGO_PASSWORD}@mongo:27017/?authSource=admin
       - ZipStationMongoDb__DatabaseName=zipstation
       - EncryptionKey=${ENCRYPTION_KEY}
 
@@ -55,7 +59,7 @@ services:
     container_name: zipstation-spa
     restart: unless-stopped
     ports:
-      - "${SPA_PORT:-3000}:80"
+      - "${BIND_ADDRESS:-0.0.0.0}:${SPA_PORT:-3000}:80"
     depends_on:
       - api
     environment:
@@ -69,7 +73,7 @@ services:
     container_name: zipstation-mcp
     restart: unless-stopped
     ports:
-      - "${MCP_PORT:-5101}:5101"
+      - "${BIND_ADDRESS:-0.0.0.0}:${MCP_PORT:-5101}:5101"
     depends_on:
       - api
     environment:
