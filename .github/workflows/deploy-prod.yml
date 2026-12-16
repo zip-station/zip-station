@@ -19,6 +19,8 @@ jobs:
   deploy:
     name: Deploy to Prod
     if: github.ref == 'refs/heads/main'
+    # Holds this environment's own key, and only lets main use it.
+    environment: prod
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -29,8 +31,13 @@ jobs:
           DEPLOY_HOST_KEY: ${{ vars.DEPLOY_HOST_KEY }}
           VERSIONS: ${{ inputs.versions }}
         run: |
+          # Letters and numbers only, before anything is sent. The server checks it again, and that each version exists.
+          if [ -n "$VERSIONS" ] && ! [[ "$VERSIONS" =~ ^(api|worker|spa|mcp)=[0-9a-f]{7}( (api|worker|spa|mcp)=[0-9a-f]{7}){0,3}$ ]]; then
+            echo "::error::Versions must look like: api=abc1234 spa=abc1234"
+            exit 1
+          fi
           umask 077
           printf '%s\n' "$DEPLOY_KEY" > "$RUNNER_TEMP/key"
           printf '%s %s\n' "$DEPLOY_HOST" "$DEPLOY_HOST_KEY" > "$RUNNER_TEMP/known_hosts"
-          # The key can only leave a request; the server refuses anything else.
+          # This key can only leave a request for prod; the server refuses anything else.
           ssh -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o ConnectTimeout=20 -o ConnectionAttempts=3 "zip-deploy@$DEPLOY_HOST" "prod${VERSIONS:+ $VERSIONS}"
