@@ -1,0 +1,43 @@
+# Deploys the hosted demo instance: server, worker, website and MCP together. Only by hand.
+# The server does the work: it installs, checks that everything answers, and goes back if it doesn't.
+# A green check here means the server got the message; the result is posted in Discord.
+name: Deploy to Demo
+
+on:
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: 'Exact versions, like "api=abc1234 spa=abc1234". Empty: the newest of everything.'
+        required: false
+        default: ''
+
+permissions: {}
+
+concurrency: deploy-demo
+
+jobs:
+  deploy:
+    name: Deploy to Demo
+    if: github.ref == 'refs/heads/main'
+    # Holds this environment's own key, and only lets main use it.
+    environment: demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask the server to deploy
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_HOST_KEY: ${{ vars.DEPLOY_HOST_KEY }}
+          VERSIONS: ${{ inputs.versions }}
+        run: |
+          # Letters and numbers only, before anything is sent. The server checks it again, and that each version exists.
+          if [ -n "$VERSIONS" ] && ! [[ "$VERSIONS" =~ ^(api|worker|spa|mcp)=[0-9a-f]{7}( (api|worker|spa|mcp)=[0-9a-f]{7}){0,3}$ ]]; then
+            echo "::error::Versions must look like: api=abc1234 spa=abc1234"
+            exit 1
+          fi
+          umask 077
+          printf '%s\n' "$DEPLOY_KEY" > "$RUNNER_TEMP/key"
+          printf '%s %s\n' "$DEPLOY_HOST" "$DEPLOY_HOST_KEY" > "$RUNNER_TEMP/known_hosts"
+          # This key can only leave a request for demo; the server refuses anything else.
+          ssh -i "$RUNNER_TEMP/key" -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -o ConnectTimeout=20 -o ConnectionAttempts=3 "zip-deploy@$DEPLOY_HOST" "demo${VERSIONS:+ $VERSIONS}"
